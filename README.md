@@ -2,18 +2,18 @@
 
 A short, beginner-friendly guide to the four lattice papers that Anthropic released on 30 November 2026: one quantum attack on structured (module) lattices, and three reductions that strengthen the foundations of lattice-based cryptography.
 
-**[Read the guide (PDF, 13 pages)](anthropic_lattice_papers_beginners_guide.pdf)**
+**[Read the guide (PDF, 16 pages)](anthropic_lattice_papers_beginners_guide.pdf)**
 
 > **AI-generated content.** The guide and its figures were written by Claude (Claude Opus 5.5), an AI model made by Anthropic, at the request of Ammar Daskin. Anthropic also published the four papers discussed here, so this is not an independent review. The summaries may contain errors: check every claim against the papers and the CIRG statement before relying on it.
 
 ## What the guide covers
 
-1. **The big picture**: lattices in one minute, why cryptographers care, what a reduction is, the four papers at a glance, and whether today's encryption is affected (it is not).
-2. **Paper 1**: a quasi-polynomial quantum algorithm for Module-LWE of fixed rank, explained through Simon's algorithm, one binary digit at a time, and why it is "galactic" (far too expensive to run).
+1. **The big picture**: lattices and Gram matrices in one minute, why cryptographers care, what a reduction is, the four papers at a glance with a reduction map, and whether today's encryption is affected (it is not).
+2. **Paper 1**: a quasi-polynomial quantum algorithm for Module-LWE of fixed rank, explained through Simon's algorithm, one binary digit at a time. A notation table and a small worked example (a rotated square lattice) run through all six steps. A final part compares polynomial, quasi-polynomial and exponential growth and explains why the algorithm is "galactic" (far too expensive to run).
 3. **Paper 2**: breaking SIS or LWE would let you find genuinely short lattice vectors.
 4. **Paper 3**: a converse of the dual attack; for small noise, the dual attack is essentially the best attack on LWE.
 5. **Paper 4**: encryption based on GapSVP with an approximation factor close to *n*, using only classical reductions.
-6. **How the papers fit together**, with a reduction map.
+6. **How the papers fit together**: the ideas they share.
 7. **Background story**: the 2026 dihedral coset preprint, its refutation by Gupte, Ragavan and Zhandry, and why Paper 1 is not covered by that refutation.
 8. **Open questions**, and an appendix with a glossary and formal definitions.
 

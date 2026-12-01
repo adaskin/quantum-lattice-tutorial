@@ -81,6 +81,23 @@ Nobody knows a fast algorithm for these problems, classical or quantum, in high 
   \label{fig:basics}
 \end{figure}
 
+\paragraph{Gram matrices.} Put the basis vectors $b_1,\dots,b_r$ as the columns of a matrix $B$. The \emph{Gram matrix} collects all their inner products:
+\begin{equation*}
+  \Gram(B) = B^{\mathsf T} B, \qquad \Gram(B)_{ij} = \langle b_i, b_j\rangle .
+\end{equation*}
+It records the lengths of the basis vectors and the angles between them, but not how the picture is turned: rotating or reflecting the whole lattice leaves it unchanged. For the good basis of Figure~\ref{fig:basics}a, $b_1 = (1, 0.25)$ and $b_2 = (0.3, 1)$, so
+\begin{equation*}
+  \Gram(\text{good}) = \begin{pmatrix} 1.0625 & 0.55\\ 0.55 & 1.09 \end{pmatrix}.
+\end{equation*}
+The bad basis is $(2b_1 + b_2,\ 3b_1 + 2b_2)$. Changing basis by an integer matrix $U$ with $\det U = \pm1$ gives the same lattice, and the Gram matrix changes to $U^{\mathsf T}\,\Gram\,U$:
+\begin{equation*}
+  U = \begin{pmatrix} 2 & 3\\ 1 & 2 \end{pmatrix},\ \det U = 1, \qquad
+  \Gram(\text{bad}) = U^{\mathsf T}\,\Gram(\text{good})\,U = \begin{pmatrix} 7.54 & 12.405\\ 12.405 & 20.5225 \end{pmatrix}.
+\end{equation*}
+A lattice is called \emph{integral} when its Gram matrix has integer entries; Paper~1 works with such lattices.
+
+\paragraph{How Figure~\ref{fig:basics} is used in this guide.} Panel~(a), many bases of one lattice, is exactly what Paper~1's first step puts into a quantum superposition, grouping the bases by their Gram matrices (Section~\ref{sec:p1}, Step~1). Panel~(b), a lattice point plus noise, is the LWE problem (Section~\ref{sec:big}), the decoding task in Paper~1's Step~4, and the noise that the dual attack of Paper~3 tries to detect.
+
 \subsection{Why cryptographers care}
 
 Encryption schemes are built on \emph{average-case} problems with random instances:
@@ -120,6 +137,15 @@ Paper & Main claim in plain words & Quantum or classical & For cryptography\\
 \label{tab:glance}
 \end{table}
 
+Figure~\ref{fig:map} draws the same story as a map of reductions. Papers 2--4 add arrows \emph{into} SIS and LWE, which makes them safer foundations; Paper~1 instead attacks the structured problem Module-LWE directly.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.92\textwidth]{fig-map.png}
+  \caption{Reduction map. Read each arrow as ``reduces to'': breaking the problem at the arrowhead would solve the problem at its tail.}
+  \label{fig:map}
+\end{figure}
+
 \begin{newsbox}{Is my encryption broken?}\small
 No. The Cryptography Incident Review Group (CIRG) published an initial assessment on 30 November 2026: no practical threat to the NIST standards. Paper~1's attack gets faster as the ring degree $n$ grows with the rank $k$ fixed, while ML-KEM fixes $n=256$ and raises $k$; and its cost is astronomically large anyway. CIRG recommends continuing the move to post-quantum encryption, combining schemes with different mathematical foundations, and building systems that can swap schemes quickly.
 \end{newsbox}
@@ -133,7 +159,7 @@ No. The Cryptography Incident Review Group (CIRG) published an initial assessmen
 A quantum computer could solve Module-LWE of fixed rank $k$ in quasi-polynomial time, by finding a hidden symmetry of a lattice one binary digit at a time.
 \end{onesentence}
 
-\emph{Galactic quasi-polynomial quantum algorithms for integral and module lattices} (283 pages). ``Quasi-polynomial'' means $2^{(\log n)^{O(1)}}$: slower than any polynomial but far faster than exponential. For Module-LWE the bound is
+\emph{Galactic quasi-polynomial quantum algorithms for integral and module lattices} (283 pages). ``Quasi-polynomial'' means $2^{(\log n)^{O(1)}}$: slower than any polynomial but far faster than exponential (Section~\ref{sec:galactic} compares the three). For Module-LWE the bound is
 \begin{equation}\label{eq:p1-bound}
   T(n,k) = 2^{\,c\,k^{8}\,(\log_2 n)^{2}} \quad \text{quantum steps, for a constant } c .
 \end{equation}
@@ -141,7 +167,7 @@ In words: the cost grows slowly with the ring degree $n$ but very fast with the 
 
 \subsection{The idea in plain words}
 
-The algorithm looks for a \emph{hidden symmetry}: a group $H$ of reflections of the lattice. Finding $H$ reveals vectors of length exactly one in a related lattice, and those vectors solve the decoding problem.
+The algorithm looks for a \emph{hidden symmetry}: a group $H$ of reflections of a lattice. Finding $H$ reveals vectors of length exactly one in a related lattice, and those vectors solve the decoding problem of Figure~\ref{fig:basics}b.
 
 The tool is a famous quantum routine, \emph{Simon's algorithm} (1994), which finds a hidden pattern with very few queries. Paper~1 cannot apply it in one go, because its group is not as simple as Simon's. Instead it writes the hidden symmetry in base 2 and reads it one binary digit at a time, running a Simon-type step for each digit. Figure~\ref{fig:simon} explains Simon's algorithm from scratch and shows how Paper~1 uses it.
 
@@ -152,54 +178,136 @@ The tool is a famous quantum routine, \emph{Simon's algorithm} (1994), which fin
   \label{fig:simon}
 \end{figure}
 
+\subsection{Notation and a running example}\label{sec:notation}
+
+Paper~1 works with \emph{integral} lattices: lattices whose Gram matrix (Section~\ref{sec:big}) has integer entries. Table~\ref{tab:notation} lists every symbol used in the six steps below, together with its value in a small example that we follow through all six steps.
+
+\begin{newsbox}{Running example: a rank-2 lattice in disguise}\small
+Let $J$ be the lattice with basis $e_1, e_2$ and Gram matrix
+\begin{equation*}
+  G = \begin{pmatrix} b(e_1,e_1) & b(e_1,e_2)\\ b(e_2,e_1) & b(e_2,e_2) \end{pmatrix}
+    = \begin{pmatrix} 5 & 3\\ 3 & 2 \end{pmatrix}, \qquad \det G = 1
+\end{equation*}
+(this is Example~2.7 of Paper~1). It looks skewed, like the bad basis of Figure~\ref{fig:basics}a, but it hides two orthogonal vectors of length one:
+\begin{equation*}
+  u = e_1 - e_2,\quad v = -e_1 + 2e_2: \qquad b(u,u) = 5 - 6 + 2 = 1,\quad b(v,v) = 5 - 12 + 8 = 1,\quad b(u,v) = 0 .
+\end{equation*}
+So $J$ is the square grid $\Z^2$, rotated. The algorithm's job, in this example, is to discover $u$ and $v$ from $G$ alone.
+\end{newsbox}
+
+\begin{table}[ht]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.2cm}@{}}
+\toprule
+Symbol & Meaning & In the running example\\
+\midrule
+$J$, $r$ & The integral lattice whose symmetries we look for, and its rank & the lattice above, $r = 2$\\
+$b(x,y)$ & Inner product of lattice vectors; $b(x,x)$ is called the \emph{norm} of $x$ (its squared length) & $b(e_1,e_2) = 3$, $b(u,u) = 1$\\
+$G$, $\Gram(B)$ & Gram matrix of a basis $B$: entry $(i,j)$ is $b(\text{$i$-th vector}, \text{$j$-th vector})$ & $\Gram(e_1,e_2) = G$, $\Gram(u,v) = I$\\
+$J^\sharp$ & Dual lattice of $J$ (Appendix~\ref{app:glossary}); its Gram matrix is $G^{-1}$, so $J^\sharp = J$ when $\det G = 1$ & $J^\sharp = J$\\
+Symmetry (isometry) & A linear map of the lattice onto itself that preserves $b$ & swapping $u, v$; flipping signs\\
+Unimodular summand & A sublattice $U$ with $\det\Gram(U) = 1$ that splits off orthogonally, $J = U \oplus U^\perp$ & $\Z u$ and $\Z v$\\
+$p$, $1 - 2p$ & Projection onto a unimodular summand, and the reflection that flips that summand & reflection in $u$: $x \mapsto x - 2b(x,u)\,u$\\
+$H$ & The hidden group: all reflections $1 - 2p$ & 4 elements: $1$, $s_u$, $s_v$, $-1$\\
+$\F_2$, $\F_2^{\,r\times r}$ & The bits $\{0,1\}$ with $1 + 1 = 0$; the $r\times r$ matrices of bits & the 16 $2\times 2$ bit matrices\\
+$\kappa$ & How many binary digits of each symmetry the algorithm reads & a few; $\approx 2\log_2 m$ in general\\
+$m$ & Rank of the lattice $\Lambda$ being decoded in Step 4; there $r = m + 1$ & --\\
+\bottomrule
+\end{tabularx}
+\caption{Notation for Paper~1, with values in the running example.}
+\label{tab:notation}
+\end{table}
+
 \subsection{The six steps}
 
-Each step comes with one formula and a sentence of explanation. The overall flow is in Figure~\ref{fig:pipeline}.
+Each step comes with one formula, a sentence of explanation, and the running example. The overall flow is in Figure~\ref{fig:pipeline}.
 
-\paragraph{Step 1: the class state.} Prepare a quantum superposition over all bases $B$ of the dual lattice $J^\sharp$ of an integral lattice $J$ with Gram matrix $G$:
+\paragraph{Step 1: the class state.} Prepare a quantum superposition over all bases $B$ of the dual lattice $J^\sharp$:
 \begin{equation*}
   \lvert \Theta \rangle \;=\; \sum_{B} f\bigl(\Gram(B)\bigr)\,
   \bigl\lvert\, B \bmod 2^{\kappa} J,\ \Gram(B) \,\bigr\rangle .
 \end{equation*}
-\emph{In words:} two bases with the same Gram matrix differ by a symmetry of the lattice, so this state ``hides'' the symmetry group, just as Simon's black box hides its pattern.
+\emph{Reading the formula:} each term is one basis $B$. Its amplitude $f$ depends only on the Gram matrix (it comes from Gaussian sampling, so bases of short vectors get more weight). The first label stores the basis vectors only up to their first $\kappa$ binary digits (that is what ``$\bmod\ 2^{\kappa}J$'' means); the second label stores the Gram matrix.
 
-\paragraph{Step 2: the hidden symmetry, digit by digit.} The symmetries searched for have the form $1+2X$ and multiply by a simple rule:
+\emph{Why it hides the symmetries:} apply a symmetry $g$ to every basis. The Gram matrices do not change, and $B \mapsto gB$ only reorders the terms, so $\lvert\Theta\rangle$ is unchanged. A map that is not a symmetry changes Gram matrices and moves $\lvert\Theta\rangle$ to a different, orthogonal state. So $\lvert\Theta\rangle$ plays the role of Simon's black box in Figure~\ref{fig:simon}: it ``stays the same'' exactly under the hidden symmetries. This is Figure~\ref{fig:basics}a turned into a quantum state: all bases of one lattice, grouped by their Gram matrices.
+
+\begin{newsbox}{Example, Step 1}\small
+The bases $(u, v)$ and $(v, -u)$ of our lattice both have Gram matrix $I$. The map taking one to the other is a rotation by $90^\circ$, a symmetry of the square grid. The square grid has 8 symmetries (rotations and reflections), and each of them keeps $\lvert\Theta\rangle$ unchanged.
+\end{newsbox}
+
+\paragraph{Step 2: the hidden symmetry, digit by digit.} Paper~1 looks only at symmetries of the form $1 + 2X$, where $X$ is an integer matrix. Composing two of them gives
 \begin{equation*}
-  \Gamma = \{\, 1 + 2X \,\}, \qquad x \ast y = x + y + 2\,x\,G\,y, \qquad
-  \Gamma_i/\Gamma_{i+1} \cong \F_2^{\,r\times r}.
+  (1+2X)(1+2Y) = 1 + 2\,(X + Y + 2XY),
+  \qquad\text{written in coordinates as}\qquad
+  x \ast y = x + y + 2\,x\,G\,y .
 \end{equation*}
-\emph{In words:} the group $\Gamma$ comes in layers, one per binary digit, and each layer is a plain space of $0/1$ matrices where Simon's algorithm works. The hidden group is
+\emph{In words:} the group $\Gamma = \{1 + 2X\}$ is built in layers, one per binary digit of $X$. Two elements that agree on their first $i$ digits differ, in digit $i+1$, by a matrix of bits; that is the statement
+\begin{equation*}
+  \Gamma_i/\Gamma_{i+1} \cong \F_2^{\,r\times r},
+\end{equation*}
+where $\Gamma_i$ is the set of elements whose first $i$ digits are zero. Each layer is a plain space of bit matrices, where Simon's algorithm works. The hidden group is
 \begin{equation*}
   H = \{\, 1 - 2p \;:\; p \text{ projects onto a unimodular summand of } J \,\},
 \end{equation*}
-which contains the reflections in vectors of norm one.
+which contains the reflection in every vector of norm one. Simon's algorithm reads the first digit of $H$; the later digits are found one at a time (Figure~\ref{fig:simon}, panel~B).
 
-\paragraph{Step 3: merging copies.} To read one digit, the state must ignore all finer digits. Take $w = r^2+1$ copies with labels $\eta_1,\dots,\eta_w \in \F_2^{\,r\times r}$; some of them always sum to zero,
+\begin{newsbox}{Example, Step 2}\small
+Here $H$ has four elements: the identity, the reflections $s_u$ and $s_v$ in $u$ and $v$, and $s_u s_v = -1$. In the paper's coordinates their matrices $X$ and first binary digits ($X \bmod 2$) are
+\begin{equation*}
+\begin{array}{lcccc}
+  & 1 & s_u & s_v & -1\\[2pt]
+  X: & \begin{pmatrix}0&0\\0&0\end{pmatrix} & \begin{pmatrix}-1&1\\1&-1\end{pmatrix} & \begin{pmatrix}-1&2\\2&-4\end{pmatrix} & \begin{pmatrix}-2&3\\3&-5\end{pmatrix}\\[10pt]
+  X \bmod 2: & \begin{pmatrix}0&0\\0&0\end{pmatrix} & \begin{pmatrix}1&1\\1&1\end{pmatrix} & \begin{pmatrix}1&0\\0&0\end{pmatrix} & \begin{pmatrix}0&1\\1&1\end{pmatrix}
+\end{array}
+\end{equation*}
+Read each bit matrix row by row as a 4-bit string: $0000$, $1111$, $1000$, $0111$. These form the hidden subspace $S$ (any two of the nonzero ones add up to the third). Simon's algorithm on this layer only ever returns strings orthogonal to $S$, namely $0000$, $0011$, $0101$, $0110$, each with probability $\tfrac14$. Two independent nonzero outcomes pin $S$ down, and hence the first digit of $H$. The next digit is then lifted the same way: for example, $X \bmod 4$ for $s_u$ has second digit $\left(\begin{smallmatrix}1&0\\0&1\end{smallmatrix}\right)$.
+\end{newsbox}
+
+\paragraph{Step 3: merging copies.} Simon's algorithm on digit $i$ only works on a state that ignores all finer digits. Such a state is made from several copies. Each copy carries a label $\eta_j \in \F_2^{\,r\times r}$ (which bit pattern it carries on the current layer). Among any $w = r^2+1$ copies, some always have labels that sum to zero,
 \begin{equation*}
   \sum_{j=1}^{w} y_j\,\eta_j = 0 \quad \text{for some nonzero } y \in \F_2^{\,w},
 \end{equation*}
-and combining those copies gives the required state. \emph{In words:} $r^2+1$ vectors in an $r^2$-dimensional space are always dependent, so merging never fails. With about $\kappa \approx 2\log_2 m$ digits, one run needs
-\begin{equation*}
-  N_{\text{copies}} \;\approx\; (r^{2}+1)^{\kappa} \;=\; 2^{O(\log^{2} m)} \quad \text{copies of } \lvert\Theta\rangle .
-\end{equation*}
+and combining exactly those copies gives the required state. \emph{In words:} $r^2+1$ vectors in an $r^2$-dimensional space are always linearly dependent, so merging never fails; the labels stay in superposition, so nothing is lost. Each digit costs a factor $r^2+1$ in copies, so a run with about $\kappa$ digits uses roughly $(r^2+1)^{\kappa}$ copies of $\lvert\Theta\rangle$; Section~\ref{sec:galactic} explains why this is quasi-polynomial.
 
-\paragraph{Step 4: from symmetries to decoding.} A target point $t$ within distance $\tfrac12$ of a lattice $\Lambda$ becomes a vector of norm exactly one in a slightly larger lattice (Kannan's embedding):
-\begin{equation*}
-  J = \Lambda \oplus \Z\,(t + e_0), \qquad b(e_0,e_0) = 1 - b(z,z), \qquad b(z+e_0,\, z+e_0) = 1 ,
-\end{equation*}
-where $z \in t+\Lambda$ is the short error. Step 2 finds such norm-one vectors.
+\begin{newsbox}{Example, Step 3}\small
+With $r = 2$ the labels are 4-bit strings and a merge uses $w = 5$ copies. Suppose the labels are $1000$, $0110$, $0011$, $1101$, $0101$. Then
+\[ 0110 + 0011 + 0101 = 0000 \pmod 2, \]
+so copies 2, 3 and 5 are combined. No matter which five labels appear, such a subset exists.
+\end{newsbox}
 
-\paragraph{Step 5: a Gaussian sampler.} Regev's quantum step turns a decoder into random samples of short dual vectors. Repeating it makes the dual vectors shorter each round,
+\paragraph{Step 4: from symmetries to decoding.} This is where Figure~\ref{fig:basics}b comes in. We are given a lattice $\Lambda$ of rank $m$ and a target point $t$ within distance $\tfrac12$ of it; write the unknown noise as $z \in t + \Lambda$, with $b(z,z) < 1$. Add one extra direction $e_0$, orthogonal to $\Lambda$, whose norm makes up the difference to one:
+\begin{equation*}
+  b(e_0,e_0) = 1 - b(z,z), \qquad J = \Lambda \oplus \Z\,(t + e_0), \qquad b(z+e_0,\, z+e_0) = 1 .
+\end{equation*}
+\emph{In words:} the noisy point becomes a vector of norm exactly one in a lattice $J$ of rank $r = m+1$ (Kannan's embedding). Step 2 finds all such vectors, and $z$ can be read off from them.
+
+\begin{newsbox}{Example, Step 4}\small
+If the noise has $b(z,z) = 0.1$, the new direction gets $b(e_0,e_0) = 0.9$, and $b(z+e_0, z+e_0) = 0.1 + 0.9 = 1$. The point $t = v + e$ of Figure~\ref{fig:basics}b becomes a ``hidden unit vector'', exactly the kind of vector that $u$ and $v$ were in the running example.
+\end{newsbox}
+
+\paragraph{Step 5: a Gaussian sampler.} Regev's quantum step turns a decoder (Step 4) into random samples of short vectors of the dual lattice. Shorter dual vectors make the next decoder stronger, so the step is repeated, and each round shortens the dual vectors:
 \begin{equation*}
   \ell_{j+1} = \ell_j/\sqrt{2},
 \end{equation*}
-with classical hand-offs between rounds.
+where $\ell_j$ is the length of the dual vectors after round $j$. Rounds are separated by classical hand-offs, so their costs add up rather than multiply.
 
-\paragraph{Step 6: reading off the secret.} With the sampler, a mostly classical algorithm finds the densest sublattices of a module lattice (its \emph{canonical filtration}). For a random Module-LWE instance, the secret and error $(s,e)$ are unusually short:
+\begin{newsbox}{Example, Step 5}\small
+Twenty rounds shrink the dual vectors by $(\sqrt2)^{20} = 2^{10} \approx 1000$.
+\end{newsbox}
+
+\paragraph{Step 6: reading off the secret.} A Module-LWE instance gives $b = As + e \bmod q$ with a public matrix $A$ over the ring $R$ of Section~\ref{sec:big} ($m$ rows, $d$ columns), a secret $s$ and small noise $e$. These form a lattice,
 \begin{equation*}
-  \norm{(s,e)} \;<\; 0.39\; q^{m/(d+m)},
+  \Lambda_A = \{\, (x,y) \in R^{d}\times R^{m} \;:\; y \equiv A x \pmod q \,\},
 \end{equation*}
-so the densest piece of the right lattice contains $(s,e,1)$, and the secret falls out.
+in which the secret and noise give an unusually short vector:
+\begin{equation*}
+  \norm{(s,e)} \;<\; 0.39\; q^{m/(d+m)} .
+\end{equation*}
+With the sampler of Step 5, a mostly classical algorithm finds the densest sublattices of such a module lattice (its \emph{canonical filtration}, Appendix~\ref{app:glossary}). For a random instance, the densest piece of the right lattice contains $(s,e,1)$, and the secret falls out.
+
+\begin{newsbox}{Example, Step 6}\small
+In ML-KEM the matrix is square, $d = m = k$, so the bound reads $\norm{(s,e)} < 0.39\,q^{1/2}$: the secret is much shorter than a typical lattice vector. Picture Figure~\ref{fig:basics}b in high dimension: one lattice direction is much ``denser'' than the others, and it points at the secret.
+\end{newsbox}
 
 \begin{figure}[ht]
   \centering
@@ -208,9 +316,49 @@ so the densest piece of the right lattice contains $(s,e,1)$, and the secret fal
   \label{fig:pipeline}
 \end{figure}
 
-\subsection{Why it is ``galactic''}
+\subsection{How expensive is it, and why ``galactic''?}\label{sec:galactic}
+
+\paragraph{Three growth rates.} An algorithm's cost is usually compared with the input size $n$. Table~\ref{tab:growth} shows the gap between the three regimes that appear in this guide.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$n$ & polynomial, $n^3$ & quasi-polynomial, $n^{\log_2 n}$ & exponential, $2^n$\\
+\midrule
+$64$ & $2^{18}$ & $2^{36}$ & $2^{64}$\\
+$1024$ & $2^{30}$ & $2^{100}$ & $2^{1024}$\\
+$2^{20} \approx 10^6$ & $2^{60}$ & $2^{400}$ & $2^{1048576}$\\
+\bottomrule
+\end{tabular}
+\caption{Polynomial, quasi-polynomial and exponential growth.}
+\label{tab:growth}
+\end{table}
+
+\paragraph{Where Paper 1's cost comes from.} Step 3 merges $w$ copies per digit, and the digits form a tree of depth $D$ (Figure~\ref{fig:tree}). The total number of copies is
+\begin{equation*}
+  w^{D} =
+  \begin{cases}
+    n^{O(\log n)} \ \text{(quasi-polynomial)}, & D = O(\log n),\ w = \mathrm{poly}(n) \quad\text{(Paper 1)},\\[2pt]
+    2^{\Omega(n)} \ \text{(exponential)}, & D = n,\ w \ge 2 \quad\text{(a DCP-style tree, Section~\ref{sec:dcp})}.
+  \end{cases}
+\end{equation*}
+Paper~1 has $w = r^2 + 1$ and $D \approx \kappa \approx 2\log_2 m$, which is why it lands in the quasi-polynomial row. The tree is shallow because the numbers involved are small: with a short dual basis (from Step 5), every entry of a hidden symmetry is bounded by a polynomial $R$, so about $\log_2 R \approx 2\log_2 m$ binary digits determine it. Minkowski's lemma, which says that a symmetry congruent to the identity modulo 4 is the identity, guarantees that each digit is determined uniquely.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.9\textwidth]{fig-tree.png}
+  \caption{Copy tree: shallow in Paper 1, deep in DCP. The drawing shows three copies per merge; the real algorithm merges $r^2+1$.}
+  \label{fig:tree}
+\end{figure}
+
+\paragraph{The actual numbers.} Quasi-polynomial is not the same as practical:
 \begin{itemize}
-  \item At rank $m = 1024$, one decoder run needs about $2^{840}$ copies of $\lvert\Theta\rangle$. It beats the best classical method ($2^{0.146\,m}$) only for $m$ above roughly $8800$.
+  \item At rank $m = 1024$, the paper's parameters are $r = 1025$ and $\kappa = 43$, and one decoder run needs
+  \begin{equation*}
+    2\mu\,(r^2+1)^{\kappa-2} \approx 2^{840} \quad \text{copies of } \lvert\Theta\rangle \qquad (\mu \approx r^2).
+  \end{equation*}
+  It beats the best classical method ($2^{0.146\,m}$) only for $m$ above roughly $8800$.
   \item ML-KEM-512 would require sampling on lattices of rank above $2^{10400}$.
   \item It gives no speed-up for plain (unstructured) LWE or SIS.
   \item It covers only small noise rates, roughly $\sigma/q \lesssim n^{-1/2}$.
@@ -324,16 +472,8 @@ Paper 4, $k = \Theta(\log n/\log\log n)$ & classical & $\Theta\bigl(n\log n/\log
 %======================================================================
 \section{How the four papers fit together}\label{sec:fit}
 
-Figure~\ref{fig:map} shows the reductions as arrows. Papers 2--4 add arrows \emph{into} SIS and LWE, which makes them safer foundations. Paper~1 instead attacks the structured problem Module-LWE directly.
+The reduction map in Figure~\ref{fig:map} (Section~\ref{sec:big}) summarizes how the papers relate: Papers 2--4 strengthen the foundations of SIS and LWE, and Paper~1 attacks Module-LWE. Beyond that, they share three ideas.
 
-\begin{figure}[ht]
-  \centering
-  \includegraphics[width=0.92\textwidth]{fig-map.png}
-  \caption{Reduction map. Read each arrow as ``reduces to'': breaking the problem at the arrowhead would solve the problem at its tail.}
-  \label{fig:map}
-\end{figure}
-
-\paragraph{Shared ideas.}
 \begin{itemize}
   \item \textbf{Densest sublattices.} All four papers revolve around the densest sublattice of a lattice and the sequence it starts (Appendix~\ref{app:glossary}). Paper~1 computes it; Paper~4 decides how dense it is.
   \item \textbf{Regev's quantum step.} Papers 1--3 all use it. Paper~1 feeds it a decoder built from class states; Papers 2 and 3 feed it a decoder built from an SIS or LWE solver.
@@ -358,24 +498,9 @@ Lattice problems are connected to another quantum problem, the \emph{dihedral co
 \begin{enumerate}
   \item it never uses DCP states;
   \item it reads the answer through the symmetry of the state, so no ``garbage'' register has to be erased;
-  \item its labels live in small spaces of $0/1$ matrices, so merging always succeeds, and there are only about $2\log_2 m$ levels. In DCP the labels are $n$-bit numbers, and cancelling them needs lucky collisions.
+  \item its labels live in small spaces of $0/1$ matrices, so merging always succeeds, and there are only about $2\log_2 m$ levels. In DCP the labels are $n$-bit numbers, cancelling them needs lucky collisions, and the copy tree is $n$ levels deep (Figure~\ref{fig:tree} in Section~\ref{sec:galactic}).
 \end{enumerate}
 
-\begin{figure}[ht]
-  \centering
-  \includegraphics[width=0.9\textwidth]{fig-tree.png}
-  \caption{Copy tree: shallow in Paper 1, deep in DCP. The drawing shows three copies per merge; the real algorithm merges $r^2+1$.}
-  \label{fig:tree}
-\end{figure}
-
-\paragraph{A simple cost rule.} If each level merges $w$ copies and there are $D$ levels, the total is
-\begin{equation*}
-  w^{D} =
-  \begin{cases}
-    n^{O(\log n)} \ \text{(quasi-polynomial)}, & D = O(\log n) \quad\text{(Paper 1)},\\[2pt]
-    2^{\Omega(n)} \ \text{(exponential)}, & D = n,\ w \ge 2 \quad\text{(a DCP-style tree)}.
-  \end{cases}
-\end{equation*}
 DCP and general LWE remain open. Thanks to Paper~3, a quantum algorithm for LWE with small noise would now also solve a worst-case lattice problem.
 
 %======================================================================

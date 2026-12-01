@@ -1,0 +1,139 @@
+\documentclass[border=6pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+
+\definecolor{qblue}{RGB}{24,95,165}
+\definecolor{qbluebg}{RGB}{230,241,251}
+\definecolor{clgray}{RGB}{95,94,90}
+\definecolor{clgraybg}{RGB}{241,239,232}
+\definecolor{accent}{RGB}{153,60,29}
+\definecolor{accentbg}{RGB}{250,236,231}
+
+\newcommand{\F}{\mathbb{F}}
+
+\begin{document}
+\begin{tikzpicture}[
+  font=\small,
+  >={Stealth[length=2.2mm]},
+  qbox/.style={draw=qblue, fill=qbluebg, rounded corners=2pt, line width=0.6pt, align=center},
+  cbox/.style={draw=clgray, fill=clgraybg, rounded corners=2pt, line width=0.6pt, align=center},
+  abox/.style={draw=accent, fill=accentbg, rounded corners=2pt, line width=0.8pt, align=center},
+  note/.style={align=left, font=\footnotesize, text=black!80},
+  stepn/.style={circle, draw=qblue, fill=white, inner sep=0.6pt, font=\scriptsize\bfseries, text=qblue, minimum size=4mm},
+  wire/.style={line width=0.7pt},
+  panel/.style={draw=black!25, rounded corners=4pt, line width=0.5pt}
+]
+
+%======================= Panel A: Simon =======================
+\node[anchor=west, font=\large\bfseries] at (0,0) {A.\ Simon's algorithm in one picture};
+\node[anchor=west, note, text width=17cm] at (0,-0.55) {A black box $f$ hides an $n$-bit pattern $s$: \ $f(x) = f(x \oplus s)$, and different pairs $\{x,\, x\oplus s\}$ give different outputs. Goal: find $s$.};
+
+% wires
+\def\yT{-1.95} \def\yB{-3.05}
+\node[anchor=east] at (0.95,\yT) {$|0\rangle^{\otimes n}$};
+\node[anchor=east] at (0.95,\yB) {$|0\rangle$};
+\draw[wire] (1.0,\yT) -- (9.55,\yT);
+\draw[wire] (1.0,\yB) -- (6.35,\yB);
+
+% gates
+\node[qbox, minimum width=0.95cm, minimum height=0.75cm] (H1) at (2.2,\yT) {$H^{\otimes n}$};
+\node[qbox, minimum width=1.15cm, minimum height=1.85cm] (Uf) at (4.4,{(\yT+\yB)/2}) {$U_f$};
+\node[qbox, minimum width=0.95cm, minimum height=0.75cm] (H2) at (7.0,\yT) {$H^{\otimes n}$};
+% meters
+\newcommand{\meter}[2]{%
+  \node[cbox, minimum width=0.85cm, minimum height=0.7cm] (#2) at #1 {};
+  \draw[line width=0.6pt] ($(#2.center)+(-0.25,-0.12)$) arc (180:0:0.25);
+  \draw[line width=0.6pt,->] ($(#2.center)+(0,-0.12)$) -- ++(0.22,0.28);
+}
+\meter{(6.0,\yB)}{M1}
+\meter{(9.0,\yT)}{M2}
+\node[anchor=west, font=\footnotesize] at (9.55,\yT) {$y$};
+\node[anchor=north, font=\scriptsize, text=black!65] at (M1.south) {(discard)};
+
+% step numbers
+\node[stepn] at (2.2,-1.2) {1};
+\node[stepn] at (4.4,-1.2) {2};
+\node[stepn] at (7.0,-1.2) {3};
+\node[stepn] at (9.0,-1.2) {4};
+
+% step captions
+\node[note, text width=2.05cm, align=center, anchor=north] at (2.2,-3.75) {superpose all $x$ at once};
+\node[note, text width=2.05cm, align=center, anchor=north] at (4.4,-3.75) {one query: $x$ and $x\oplus s$ share $f(x)$};
+\node[note, text width=2.05cm, align=center, anchor=north] at (7.0,-3.75) {interference cancels most outcomes};
+\node[note, text width=2.05cm, align=center, anchor=north] at (9.0,-3.75) {read $y$ with $y\cdot s = 0 \pmod 2$};
+
+% example box
+\node[cbox, anchor=north west, text width=5.6cm, align=left, inner sep=5pt] (ex) at (11.0,-1.3) {%
+  \textbf{Example:} $n=3$, hidden $s = 110$\\[3pt]
+  \footnotesize
+  possible $y$ (prob.\ $\tfrac14$ each): \ $000,\ 001,\ 110,\ 111$\\
+  never seen: \ $010,\ 011,\ 100,\ 101$\\[3pt]
+  \footnotesize Every $y$ satisfies $y_1 + y_2 = 0 \pmod 2$. Repeat about $n$ times and solve these linear equations to get $s$.};
+
+\node[anchor=north west, note, text width=17cm] at (0,-4.85) {\textbf{Takeaway.} Each run gives one random linear equation about $s$; about $n$ runs pin $s$ down, while a classical algorithm needs about $2^{n/2}$ queries. The same works for a hidden \emph{subspace} $S$: outcomes are uniform over $S^{\perp}$, the vectors orthogonal to $S$.};
+
+\begin{scope}[on background layer]
+  \node[panel, fit={(-0.2,0.35) (17.2,-5.65)}] {};
+\end{scope}
+
+%======================= Panel B: Paper 1 =======================
+\def\yB{-6.3}
+\node[anchor=west, font=\large\bfseries] at (0,\yB) {B.\ Paper 1: Simon's algorithm, one binary digit at a time};
+\node[anchor=north west, note, text width=17cm] at (0,{\yB-0.35}) {The hidden object is a group $H$ of lattice isometries (reflections in unimodular summands, e.g.\ in vectors of norm one). Write each element in base 2, \ $X = X_0 + 2X_1 + 4X_2 + \cdots$, with digits $X_i \in \F_2^{\,r\times r}$. Each digit is a Simon problem.};
+
+% digit stack
+\def\sx{0.2} \def\sw{4.6}
+\node[abox, anchor=north west, minimum width=\sw cm, minimum height=0.8cm] (d1) at (\sx,-7.85) {digit 1: \ $H \bmod 2$ \ (read first)};
+\node[qbox, anchor=north west, minimum width=\sw cm, minimum height=0.8cm] (d2) at (\sx,-8.95) {digit 2: \ lift to $H \bmod 4$};
+\node[qbox, anchor=north west, minimum width=\sw cm, minimum height=0.8cm] (d3) at (\sx,-10.05) {digit 3: \ lift to $H \bmod 8$};
+\node[anchor=north, font=\large] at ($(d3.south)+(0,-0.02)$) {$\vdots$};
+\node[qbox, anchor=north west, minimum width=\sw cm, minimum height=0.8cm] (dk) at (\sx,-11.75) {last digit: \ $H \bmod 2^{\kappa-1}$};
+\node[anchor=north west, note, text width=\sw cm] at (\sx,-12.7) {Only $\kappa \approx 2\log_2 m$ digits are needed: Minkowski's lemma plus a short dual basis keep the numbers small.};
+
+% loop of the algorithm
+\def\lx{8.5} \def\lw{6.6cm}
+\node[qbox, text width=\lw, minimum height=1.0cm] (P) at (\lx,-8.25) {\textbf{Prepare} copies of the class state $\Theta$\\ \footnotesize (it plays the role of Simon's black box $f$)};
+\node[qbox, text width=\lw, minimum height=1.0cm] (M) at (\lx,-9.8) {\textbf{Merge} $r^2+1$ copies whose labels sum to $0$\\ \footnotesize $\Rightarrow$ a state that is blind to all finer digits};
+\node[qbox, text width=\lw, minimum height=1.0cm] (S) at (\lx,-11.35) {\textbf{Simon sampling} on this digit's layer $\F_2^{\,r\times r}$\\ \footnotesize $\Rightarrow$ vectors orthogonal to the hidden pattern};
+\node[cbox, text width=\lw, minimum height=1.0cm] (L) at (\lx,-12.9) {\textbf{Linear algebra over} $\F_2$\\ \footnotesize $\Rightarrow$ this digit of every generator of $H$};
+\node[abox, text width=\lw, minimum height=0.8cm] (O) at (\lx,-14.35) {\textbf{Output:} generators of $H$ $\Rightarrow$ vectors of norm one};
+
+\draw[->, line width=0.7pt] (P) -- (M);
+\draw[->, line width=0.7pt] (M) -- (S);
+\draw[->, line width=0.7pt] (S) -- (L);
+\draw[->, line width=0.7pt] (L) -- (O);
+\draw[->, line width=0.7pt, accent] (L.east) -- ++(0.4,0) |- (M.east) node[pos=0.25, right, font=\footnotesize, align=left, text=accent] {next digit\\($\kappa-1$ times)};
+
+% notes on the right
+\node[note, anchor=north west, text width=3.0cm] at (14.15,-9.1) {\textbf{Why merging never fails:} any $r^2+1$ labels in a space of dimension $r^2$ have a subset summing to $0$.};
+\node[note, anchor=north west, text width=3.0cm] at (14.15,-11.5) {\textbf{Cost:} a state for digit $i$ needs $(r^2+1)^{\kappa-1-i}$ copies of $\Theta$; in total $m^{O(\log m)}$, i.e.\ quasi-polynomial.};
+
+\begin{scope}[on background layer]
+  \node[panel, fit={(-0.2,{\yB+0.35}) (17.2,-15.05)}] {};
+\end{scope}
+
+%======================= Panel C: comparison =======================
+\def\yC{-15.75}
+\node[anchor=west, font=\large\bfseries] at (0,\yC) {C.\ Side by side};
+\node[anchor=north west, font=\footnotesize] at (0,{\yC-0.35}) {%
+\renewcommand{\arraystretch}{1.35}%
+\begin{tabular}{@{}>{\raggedright\bfseries}p{2.8cm}>{\raggedright}p{5.2cm}>{\raggedright\arraybackslash}p{7.8cm}@{}}
+ & \normalsize Simon's algorithm & \normalsize Paper 1 \\ \hline
+Hidden object & an XOR pattern $s$ (or a subspace $S$) & a subgroup $H$ of lattice isometries \\
+Group & $\F_2^{\,n}$: abelian, a single layer & $\Gamma=\{1+2X\}$: non-abelian, built from $\kappa$ abelian layers $\F_2^{\,r\times r}$ \\
+Input & a black-box function $f$ & copies of the class state $\Theta$ \\
+One measurement gives & a random $y$ with $y\cdot s = 0$ & a random vector orthogonal to one digit of $H$ \\
+Rounds & one & $\kappa \approx 2\log_2 m$, one digit at a time \\
+Cost & $O(n)$ queries & $(r^2+1)^{O(\log m)}$ copies: quasi-polynomial \\ \hline
+\end{tabular}};
+
+\begin{scope}[on background layer]
+  \node[panel, fit={(-0.2,{\yC+0.35}) (17.2,-20.2)}] {};
+\end{scope}
+
+\end{tikzpicture}
+\end{document}

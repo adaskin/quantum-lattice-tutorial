@@ -1,0 +1,494 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs,tabularx,array}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[section]{placeins}
+\usepackage[most]{tcolorbox}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\pr}[1]{\mathsf{#1}}
+\DeclareMathOperator{\nd}{nd}
+\DeclareMathOperator{\ndmin}{nd_{min}}
+\DeclareMathOperator{\Gram}{Gram}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\spn}{span}
+\DeclareMathOperator{\polylog}{polylog}
+\newcommand{\Ot}{\tilde{O}}
+\newcommand{\red}{\le}
+
+% boxes
+\newtcolorbox{onesentence}{colback=blue!4, colframe=blue!45!black, boxrule=0.6pt, arc=2pt, left=6pt, right=6pt, top=4pt, bottom=4pt, fonttitle=\bfseries\small, title={In one sentence}}
+\newtcolorbox{newsbox}[1]{colback=black!3, colframe=black!45, boxrule=0.5pt, arc=2pt, left=6pt, right=6pt, top=3pt, bottom=3pt, fonttitle=\bfseries\small, title={#1}}
+\newtcolorbox{notebox}{colback=orange!8, colframe=orange!60!black, boxrule=0.6pt, arc=2pt, left=6pt, right=6pt, top=4pt, bottom=4pt}
+
+\title{Anthropic's four lattice papers (November 2026):\\ a beginner's guide}
+\author{Written by Claude, an AI model made by Anthropic\\[2pt]
+\small Prepared at the request of Ammar Daskin\\ \small Department of Computer Engineering, Istanbul Medeniyet University}
+\date{1 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In November 2026 Anthropic released four research papers about lattices, the mathematics behind the new ``post-quantum'' encryption standards. One paper gives a quantum attack that is fast in theory but far too expensive to run. The other three make the security foundations of lattice cryptography stronger. This guide explains the ideas with as little machinery as possible; formal definitions are collected in Appendix~\ref{app:glossary}.
+\end{abstract}
+
+\begin{notebox}\small
+\textbf{AI-generated guide.} This guide and its figures were written by Claude (Claude Opus 5.5), an AI model made by Anthropic, at the request of Ammar Daskin. Anthropic also published the four papers discussed here, so this is not an independent review. The summaries may contain errors: check every claim against the papers and the CIRG statement before relying on it.
+\end{notebox}
+
+\begin{newsbox}{How to read this guide}\small
+\textbf{10 minutes:} Section~\ref{sec:big} and the figures. \quad
+\textbf{1 hour:} add Sections~\ref{sec:p1}--\ref{sec:dcp}; skip the formulas on a first pass. \quad
+\textbf{Deep dive:} the formulas, the open questions in Section~\ref{sec:open}, and the definitions in Appendix~\ref{app:glossary}.
+\end{newsbox}
+
+\tableofcontents
+
+%======================================================================
+\section{The big picture}\label{sec:big}
+
+\subsection{Lattices in one minute}
+
+A \emph{lattice} is a regular grid of points: all integer combinations of a few basis vectors. The same lattice has many bases (Figure~\ref{fig:basics}a). With a good basis, short and nearly orthogonal, many questions are easy. With a bad basis, long and skewed, they become very hard once the dimension is in the hundreds. Two questions matter most:
+\begin{itemize}
+  \item \textbf{Shortest vector (SVP):} find a short nonzero lattice point.
+  \item \textbf{Decoding:} given a point $t$ close to the lattice, find the nearest lattice point (Figure~\ref{fig:basics}b).
+\end{itemize}
+Nobody knows a fast algorithm for these problems, classical or quantum, in high dimension. That is why they are used for encryption that should survive quantum computers.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{fig-lattice-basics.pdf}
+  \caption{Two pictures to keep in mind. (a) A lattice and two of its bases. (b) A lattice point plus small noise; recovering the lattice point is the decoding problem behind LWE.}
+  \label{fig:basics}
+\end{figure}
+
+\subsection{Why cryptographers care}
+
+Encryption schemes are built on \emph{average-case} problems with random instances:
+\begin{itemize}
+  \item \textbf{SIS:} find a short solution of a random linear system modulo $q$.
+  \item \textbf{LWE (learning with errors):} recover a secret from random linear equations modulo $q$ that each carry a little noise. This is decoding in disguise.
+\end{itemize}
+The NIST post-quantum standards ML-KEM and ML-DSA use structured versions, Module-LWE and Module-SIS, over a fixed polynomial ring with a small module rank $k$:
+\begin{equation*}
+  R = \Z[x]/(x^{256}+1), \qquad k \in \{2,\,3,\,4\}.
+\end{equation*}
+Structure makes keys smaller and arithmetic faster, but it might also give an attacker something to exploit.
+
+\subsection{Reductions: how hardness is transferred}
+
+A \emph{reduction} from problem $\pr{A}$ to problem $\pr{B}$ is a recipe that turns any solver for $\pr{B}$ into a solver for $\pr{A}$. We write
+\begin{equation*}
+  \pr{A} \;\red\; \pr{B} \qquad \text{(``$\pr{A}$ reduces to $\pr{B}$''; breaking $\pr{B}$ would break $\pr{A}$)}.
+\end{equation*}
+Cryptographers want reductions where $\pr{A}$ is a \emph{worst-case} lattice problem, one that must be solved on every lattice, and $\pr{B}$ is SIS or LWE. Then breaking the encryption would solve a problem believed to be hard everywhere.
+
+\subsection{The four papers at a glance}
+
+\begin{table}[ht]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.6cm}@{}}
+\toprule
+Paper & Main claim in plain words & Quantum or classical & For cryptography\\
+\midrule
+1. Galactic quasi-polynomial algorithms & Module-LWE can be solved much faster than thought, if the ring degree grows and the rank stays small & Quantum & Bad news in theory, no practical effect\\
+2. Search SVP to SIS and LWE & Breaking SIS or LWE would let you find genuinely short lattice vectors & SIS: classical; LWE: quantum & Good news\\
+3. Converse of the dual attack & Every way to tell lattice noise from random noise hides a short dual vector & Quantum & Good news\\
+4. Encryption from GapSVP & LWE encryption is as hard as a worst-case lattice problem with a smaller loss than before & Classical & Good news\\
+\bottomrule
+\end{tabularx}
+\caption{The four papers at a glance.}
+\label{tab:glance}
+\end{table}
+
+\begin{newsbox}{Is my encryption broken?}\small
+No. The Cryptography Incident Review Group (CIRG) published an initial assessment on 30 November 2026: no practical threat to the NIST standards. Paper~1's attack gets faster as the ring degree $n$ grows with the rank $k$ fixed, while ML-KEM fixes $n=256$ and raises $k$; and its cost is astronomically large anyway. CIRG recommends continuing the move to post-quantum encryption, combining schemes with different mathematical foundations, and building systems that can swap schemes quickly.
+\end{newsbox}
+
+\paragraph{How much is verified.} The results were found by an internal research Claude model, and the proofs were formalized in the Lean~4 proof assistant, also by AI. Lean's kernel and the independent \texttt{nanoda} kernel accept the 132 main statements using only the standard axioms. No human has checked yet that each Lean statement says what its paper says.
+
+%======================================================================
+\section{Paper 1: a quantum attack on module lattices}\label{sec:p1}
+
+\begin{onesentence}
+A quantum computer could solve Module-LWE of fixed rank $k$ in quasi-polynomial time, by finding a hidden symmetry of a lattice one binary digit at a time.
+\end{onesentence}
+
+\emph{Galactic quasi-polynomial quantum algorithms for integral and module lattices} (283 pages). ``Quasi-polynomial'' means $2^{(\log n)^{O(1)}}$: slower than any polynomial but far faster than exponential. For Module-LWE the bound is
+\begin{equation}\label{eq:p1-bound}
+  T(n,k) = 2^{\,c\,k^{8}\,(\log_2 n)^{2}} \quad \text{quantum steps, for a constant } c .
+\end{equation}
+In words: the cost grows slowly with the ring degree $n$ but very fast with the rank $k$.
+
+\subsection{The idea in plain words}
+
+The algorithm looks for a \emph{hidden symmetry}: a group $H$ of reflections of the lattice. Finding $H$ reveals vectors of length exactly one in a related lattice, and those vectors solve the decoding problem.
+
+The tool is a famous quantum routine, \emph{Simon's algorithm} (1994), which finds a hidden pattern with very few queries. Paper~1 cannot apply it in one go, because its group is not as simple as Simon's. Instead it writes the hidden symmetry in base 2 and reads it one binary digit at a time, running a Simon-type step for each digit. Figure~\ref{fig:simon} explains Simon's algorithm from scratch and shows how Paper~1 uses it.
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\textwidth]{fig-simon-paper1.pdf}
+  \caption{Paper~1's hidden-subgroup step explained through Simon's algorithm.}
+  \label{fig:simon}
+\end{figure}
+
+\subsection{The six steps}
+
+Each step comes with one formula and a sentence of explanation. The overall flow is in Figure~\ref{fig:pipeline}.
+
+\paragraph{Step 1: the class state.} Prepare a quantum superposition over all bases $B$ of the dual lattice $J^\sharp$ of an integral lattice $J$ with Gram matrix $G$:
+\begin{equation*}
+  \lvert \Theta \rangle \;=\; \sum_{B} f\bigl(\Gram(B)\bigr)\,
+  \bigl\lvert\, B \bmod 2^{\kappa} J,\ \Gram(B) \,\bigr\rangle .
+\end{equation*}
+\emph{In words:} two bases with the same Gram matrix differ by a symmetry of the lattice, so this state ``hides'' the symmetry group, just as Simon's black box hides its pattern.
+
+\paragraph{Step 2: the hidden symmetry, digit by digit.} The symmetries searched for have the form $1+2X$ and multiply by a simple rule:
+\begin{equation*}
+  \Gamma = \{\, 1 + 2X \,\}, \qquad x \ast y = x + y + 2\,x\,G\,y, \qquad
+  \Gamma_i/\Gamma_{i+1} \cong \F_2^{\,r\times r}.
+\end{equation*}
+\emph{In words:} the group $\Gamma$ comes in layers, one per binary digit, and each layer is a plain space of $0/1$ matrices where Simon's algorithm works. The hidden group is
+\begin{equation*}
+  H = \{\, 1 - 2p \;:\; p \text{ projects onto a unimodular summand of } J \,\},
+\end{equation*}
+which contains the reflections in vectors of norm one.
+
+\paragraph{Step 3: merging copies.} To read one digit, the state must ignore all finer digits. Take $w = r^2+1$ copies with labels $\eta_1,\dots,\eta_w \in \F_2^{\,r\times r}$; some of them always sum to zero,
+\begin{equation*}
+  \sum_{j=1}^{w} y_j\,\eta_j = 0 \quad \text{for some nonzero } y \in \F_2^{\,w},
+\end{equation*}
+and combining those copies gives the required state. \emph{In words:} $r^2+1$ vectors in an $r^2$-dimensional space are always dependent, so merging never fails. With about $\kappa \approx 2\log_2 m$ digits, one run needs
+\begin{equation*}
+  N_{\text{copies}} \;\approx\; (r^{2}+1)^{\kappa} \;=\; 2^{O(\log^{2} m)} \quad \text{copies of } \lvert\Theta\rangle .
+\end{equation*}
+
+\paragraph{Step 4: from symmetries to decoding.} A target point $t$ within distance $\tfrac12$ of a lattice $\Lambda$ becomes a vector of norm exactly one in a slightly larger lattice (Kannan's embedding):
+\begin{equation*}
+  J = \Lambda \oplus \Z\,(t + e_0), \qquad b(e_0,e_0) = 1 - b(z,z), \qquad b(z+e_0,\, z+e_0) = 1 ,
+\end{equation*}
+where $z \in t+\Lambda$ is the short error. Step 2 finds such norm-one vectors.
+
+\paragraph{Step 5: a Gaussian sampler.} Regev's quantum step turns a decoder into random samples of short dual vectors. Repeating it makes the dual vectors shorter each round,
+\begin{equation*}
+  \ell_{j+1} = \ell_j/\sqrt{2},
+\end{equation*}
+with classical hand-offs between rounds.
+
+\paragraph{Step 6: reading off the secret.} With the sampler, a mostly classical algorithm finds the densest sublattices of a module lattice (its \emph{canonical filtration}). For a random Module-LWE instance, the secret and error $(s,e)$ are unusually short:
+\begin{equation*}
+  \norm{(s,e)} \;<\; 0.39\; q^{m/(d+m)},
+\end{equation*}
+so the densest piece of the right lattice contains $(s,e,1)$, and the secret falls out.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.8\textwidth]{fig-pipeline.png}
+  \caption{Paper 1 pipeline. Steps 1--4 run on a quantum computer. Step 5 is a classical algorithm that calls the quantum sampler, and step 6 reads the secret off the filtration.}
+  \label{fig:pipeline}
+\end{figure}
+
+\subsection{Why it is ``galactic''}
+\begin{itemize}
+  \item At rank $m = 1024$, one decoder run needs about $2^{840}$ copies of $\lvert\Theta\rangle$. It beats the best classical method ($2^{0.146\,m}$) only for $m$ above roughly $8800$.
+  \item ML-KEM-512 would require sampling on lattices of rank above $2^{10400}$.
+  \item It gives no speed-up for plain (unstructured) LWE or SIS.
+  \item It covers only small noise rates, roughly $\sigma/q \lesssim n^{-1/2}$.
+\end{itemize}
+
+%======================================================================
+\section{Paper 2: breaking SIS or LWE would find short vectors}\label{sec:p2}
+
+\begin{onesentence}
+If you could solve SIS (classically) or LWE (with a quantum computer), you could find a genuinely short vector in \emph{any} lattice, not just a set of moderately short ones.
+\end{onesentence}
+
+\emph{Approximate search SVP reduces to SIS and SIVP and, quantumly, to LWE and GapSVP} (114 pages). This answers an old question of Lyubashevsky and Micciancio.
+
+\paragraph{The problem it fixes.} The classic reductions of Ajtai (to SIS) and Regev (to LWE) work with Gaussian samples that get narrower step by step. They must stop at a threshold called the \emph{smoothing parameter}, where the samples stop looking random. So they only find $n$ moderately short independent vectors. A lattice like
+\begin{equation*}
+  L = \Z x + T\,\Z^{n-1}, \qquad \norm{x} \text{ tiny},\quad T \text{ huge},
+\end{equation*}
+shows the gap: the old methods only guarantee length about $T$, while the shortest vector $x$ is tiny.
+
+\paragraph{The idea in plain words.} Keep going below the threshold, and watch how the solver's success rate changes as the samples get narrower. A change in success rate points to a direction in which the lattice can be stretched; after $O(n^2)$ stretches the short vector appears.
+
+\paragraph{For the curious.} The direction is read from a weighted covariance matrix of the samples $g$, where $\Phi(g)$ is the chance that the solver succeeds on the query built from $g$:
+\begin{equation*}
+  G \;=\; 2\pi\, \E\Bigl[\Phi(g)\,\bigl(g g^{\mathsf T} - \E\, g g^{\mathsf T}\bigr)\Bigr],
+  \qquad
+  \tr G \;=\; \sigma\,\frac{d}{d\sigma}\,\E\,\Phi(g).
+\end{equation*}
+
+\paragraph{Main results.}
+\begin{equation*}
+\begin{aligned}
+  \text{classical:}\quad & \pr{SVP}_{\Ot(\beta\sqrt n)} \;\red\; \pr{SIS}_{n,m,q,\beta},\\
+  \text{quantum:}\quad & \pr{SVP}_{\Ot(n/\alpha)} \;\red\; \pr{LWE}_{n,q,\alpha} \quad (\alpha q \ge 2\sqrt n),\\
+  \text{classical:}\quad & \pr{SVP}_{\Ot(n^{3/2})\,\gamma^{2}} \;\red\; \pr{SIVP}_{\gamma},\\
+  \text{quantum:}\quad & \pr{SVP}_{\Ot(n^{3/2})\,\gamma} \;\red\; \pr{GapSVP}_{\gamma}.
+\end{aligned}
+\end{equation*}
+\emph{In words:} the search versions of the main lattice problems all reduce to each other and to SIS and LWE, up to polynomial factors. The last line is a search-to-decision reduction, open since 2004.
+
+%======================================================================
+\section{Paper 3: the dual attack is essentially the best attack}\label{sec:p3}
+
+\begin{onesentence}
+Any method that tells lattice noise apart from random noise secretly uses a short vector of the dual lattice, so for small noise the well-known ``dual attack'' is essentially optimal against LWE.
+\end{onesentence}
+
+\emph{A converse of the dual attack, and a quantum equivalence of SIVP and LWE at small noise rates} (95 pages).
+
+\paragraph{The dual attack.} A short dual vector $d$ acts like a ruler: measure the noise $x$ against it and look at $\cos(2\pi\langle d,x\rangle)$. For Gaussian noise of width $\tau$ wrapped around the lattice,
+\begin{equation*}
+  \E\bigl[\cos(2\pi\langle d, x\rangle)\bigr] \;=\; e^{-\pi \tau^{2}\norm{d}^{2}},
+\end{equation*}
+while for truly random points it is $0$. So a short $d$ tells the two apart.
+
+\paragraph{The converse (Theorem A, quantum).} Paper~3 proves the reverse direction: from any efficient distinguisher with advantage $\delta$, a quantum algorithm extracts a short dual vector,
+\begin{equation*}
+  \norm{d} \;\le\; \frac{C\sqrt{n\,\log(2n/\delta)}}{\tau}.
+\end{equation*}
+
+\paragraph{Consequences.}
+\begin{itemize}
+  \item Regev's LWE encryption is secure as long as the closest vector problem within $\Ot(n^{3/2})$ is hard in the worst case for quantum computers.
+  \item The loss in the reduction from SIVP to LWE improves from about $1/\alpha$ to about $\alpha^{-1/2}$ (times a polynomial), where $\alpha$ is the noise rate.
+  \item For small noise rates, LWE and worst-case SIVP are equally hard (for quantum reductions), at exactly the quality the dual attack achieves:
+  \begin{equation*}
+    \pr{LWE}_{k,q,\alpha} \;\equiv\; \pr{SIVP}_{2^{(1\pm\varepsilon)\vartheta n}},
+    \qquad
+    \vartheta = \frac{\bigl(\log_2(1/\alpha)\bigr)^{2}}{4k\log_2 q}.
+  \end{equation*}
+\end{itemize}
+
+%======================================================================
+\section{Paper 4: encryption from GapSVP with a smaller loss}\label{sec:p4}
+
+\begin{onesentence}
+Without any quantum step, LWE encryption is shown to be as hard as deciding the length of the shortest lattice vector within a factor close to $n$, instead of $n^2$.
+\end{onesentence}
+
+\emph{Public-key encryption from GapSVP within $\Ot(n)$, classically} (49 pages).
+
+\paragraph{The idea in plain words.} Regev's proof needs a quantum computer to make Gaussian samples narrower step by step. Paper~4 does the narrowing classically, inside a single sample, by chaining $k$ samples that each get narrower by a factor of about $\sqrt n/\gamma$. After $k$ steps,
+\begin{equation*}
+  \alpha \approx \Bigl(\frac{\sqrt n}{\gamma}\Bigr)^{k}
+  \qquad\Longleftrightarrow\qquad
+  \gamma \approx \sqrt n\;\alpha^{-1/k}.
+\end{equation*}
+The price is a larger LWE dimension, $kn$ instead of $n$.
+
+\paragraph{Main result.}
+\begin{equation*}
+  \pr{GapSVP}_{\gamma} \;\red\; \pr{LWE}_{kn,\,q,\,\alpha}\ \text{(decision, classical)}, \qquad
+  \gamma = \Ot\bigl(k\sqrt n\;\alpha^{-1/k}\bigr), \qquad q \ge 2^{n/2}/\alpha .
+\end{equation*}
+
+\begin{table}[ht]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Source & Reduction & LWE dimension & Modulus & Approximation factor\\
+\midrule
+Regev (2009) & quantum & $n$ & polynomial & $\Ot(n^{1.5})$\\
+Peikert (2009) & classical & $n$ & exponential & $\Ot(n^{2})$\\
+Paper 4, fixed $k$ & classical & $kn$ & $2^n$ & $C\,n^{1+1/k}(\ln n)^{1+2/k}$\\
+Paper 4, $k = \Theta(\log n/\log\log n)$ & classical & $\Theta\bigl(n\log n/\log\log n\bigr)$ & $2^n$ & $C\,n(\ln n)^{3/2+1/c_0}$\\
+\bottomrule
+\end{tabular}
+\caption{How much is lost when basing encryption on GapSVP (smaller is better).}
+\end{table}
+
+%======================================================================
+\section{How the four papers fit together}\label{sec:fit}
+
+Figure~\ref{fig:map} shows the reductions as arrows. Papers 2--4 add arrows \emph{into} SIS and LWE, which makes them safer foundations. Paper~1 instead attacks the structured problem Module-LWE directly.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.92\textwidth]{fig-map.png}
+  \caption{Reduction map. Read each arrow as ``reduces to'': breaking the problem at the arrowhead would solve the problem at its tail.}
+  \label{fig:map}
+\end{figure}
+
+\paragraph{Shared ideas.}
+\begin{itemize}
+  \item \textbf{Densest sublattices.} All four papers revolve around the densest sublattice of a lattice and the sequence it starts (Appendix~\ref{app:glossary}). Paper~1 computes it; Paper~4 decides how dense it is.
+  \item \textbf{Regev's quantum step.} Papers 1--3 all use it. Paper~1 feeds it a decoder built from class states; Papers 2 and 3 feed it a decoder built from an SIS or LWE solver.
+  \item \textbf{Asymptotics only.} Every bound has large exponents, and none comes with concrete security numbers.
+\end{itemize}
+
+%======================================================================
+\section{Background story: the 2026 dihedral coset preprint}\label{sec:dcp}
+
+Lattice problems are connected to another quantum problem, the \emph{dihedral coset problem} (DCP). A fast quantum algorithm for DCP would break LWE.\footnote{Simon's algorithm (1994) and the 2026 DCP preprint share the author name Daniel R. Simon. Here ``Simon's algorithm'' always means the 1994 algorithm.}
+
+\begin{itemize}
+  \item \textbf{The claim.} In August 2026 a preprint (ePrint 2026/1591) claimed a polynomial-time quantum algorithm for DCP.
+  \item \textbf{The refutation.} Gupte, Ragavan and Zhandry (ePrint 2026/1693) proved it cannot work. Any algorithm of that type that keeps only a short summary of $K$ values from each of its $m$ classical labels has advantage
+  \begin{equation*}
+    \text{Adv} \;\le\; m\sqrt{K/N}, \qquad N = 2^{n}.
+  \end{equation*}
+  The claimed algorithm keeps only about the top third of each label, so its advantage is about $2^{-n/3}$: useless.
+\end{itemize}
+
+\paragraph{Why Paper 1 is different.} Paper~1 avoids this no-go for three reasons:
+\begin{enumerate}
+  \item it never uses DCP states;
+  \item it reads the answer through the symmetry of the state, so no ``garbage'' register has to be erased;
+  \item its labels live in small spaces of $0/1$ matrices, so merging always succeeds, and there are only about $2\log_2 m$ levels. In DCP the labels are $n$-bit numbers, and cancelling them needs lucky collisions.
+\end{enumerate}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.9\textwidth]{fig-tree.png}
+  \caption{Copy tree: shallow in Paper 1, deep in DCP. The drawing shows three copies per merge; the real algorithm merges $r^2+1$.}
+  \label{fig:tree}
+\end{figure}
+
+\paragraph{A simple cost rule.} If each level merges $w$ copies and there are $D$ levels, the total is
+\begin{equation*}
+  w^{D} =
+  \begin{cases}
+    n^{O(\log n)} \ \text{(quasi-polynomial)}, & D = O(\log n) \quad\text{(Paper 1)},\\[2pt]
+    2^{\Omega(n)} \ \text{(exponential)}, & D = n,\ w \ge 2 \quad\text{(a DCP-style tree)}.
+  \end{cases}
+\end{equation*}
+DCP and general LWE remain open. Thanks to Paper~3, a quantum algorithm for LWE with small noise would now also solve a worst-case lattice problem.
+
+%======================================================================
+\section{Open questions}\label{sec:open}
+
+\paragraph{Not yet verified.}
+\begin{itemize}
+  \item Whether each Lean statement says what its paper says. The repository lists known differences in \texttt{docs/departures.md}.
+  \item The constants in Paper~1's exponents, which are not made explicit.
+  \item Whether later work could bring the cost down to real parameter sets; CIRG lists this as the main open question.
+\end{itemize}
+
+\paragraph{Open research questions.}
+\begin{itemize}
+  \item Can Paper~1's approach handle a growing module rank $k$?
+  \item Is there a quasi-polynomial quantum algorithm for unstructured lattices?
+  \item Can the DCP route be repaired in a way that respects the Gupte--Ragavan--Zhandry bound?
+\end{itemize}
+
+%======================================================================
+\appendix
+\section{Glossary and definitions}\label{app:glossary}
+
+\begin{table}[ht]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}X>{\raggedright\arraybackslash}p{1.4cm}@{}}
+\toprule
+Term & Plain meaning & Papers\\
+\midrule
+Lattice $L$ & All integer combinations of a set of linearly independent vectors; its rank is how many & All\\
+Dual lattice $L^*$ & Vectors whose inner product with every lattice vector is an integer; short dual vectors reveal structure of $L$ & All\\
+$\lambda_1(L)$ & Length of the shortest nonzero lattice vector & 2, 3, 4\\
+$\pr{SVP}$, $\pr{SIVP}$, $\pr{CVP}$ & Find a short vector, $n$ short independent vectors, or the lattice point closest to a target, each within a factor $\gamma$ & All\\
+$\pr{GapSVP}_\gamma$ & Decide whether $\lambda_1 \le d$ or $\lambda_1 > \gamma d$ & 2, 4\\
+$\pr{SIS}$ & Find a short nonzero solution of a random linear system mod $q$ & 2, 3\\
+$\pr{LWE}$ & Recover a secret from noisy linear equations mod $q$, or tell them from uniform & 2, 3, 4\\
+Module-LWE & LWE over a polynomial ring with a $k\times k$ matrix; the basis of ML-KEM & 1\\
+Discrete Gaussian & A probability distribution on a lattice with Gaussian weights; $s$ is its width & All\\
+Smoothing parameter $\eta$ & The width above which a Gaussian modulo $L$ looks uniform & 2, 3\\
+Regev's quantum step & A quantum routine that turns a decoder for $L$ into Gaussian samples on $L^*$ & 1, 2, 3\\
+Densest sublattice, canonical filtration & The sublattice with smallest normalized determinant; the filtration repeats this on quotients & 1, 2, 4\\
+Hidden subgroup problem & Find a subgroup $H$ from states or a function constant on its cosets; Shor's and Simon's algorithms solve abelian cases & 1\\
+\bottomrule
+\end{tabularx}
+\caption{Glossary.}
+\end{table}
+
+\paragraph{Dual lattice and first minimum.}
+\begin{equation*}
+  L^* = \{\, y \in \spn L \;:\; \langle x, y\rangle \in \Z \ \text{for all } x \in L \,\},
+  \qquad
+  \lambda_1(L) = \min_{x \in L\setminus\{0\}} \norm{x}.
+\end{equation*}
+
+\paragraph{Discrete Gaussian and smoothing parameter.} With $\rho_s(x) = e^{-\pi \norm{x}^2/s^2}$,
+\begin{equation*}
+  D_{L,s}(x) = \frac{\rho_s(x)}{\sum_{y\in L}\rho_s(y)} \quad (x \in L),
+  \qquad
+  \eta_\varepsilon(L) = \min\Bigl\{ s>0 \;:\; \sum_{w \in L^*\setminus\{0\}} e^{-\pi s^2 \norm{w}^2} \le \varepsilon \Bigr\}.
+\end{equation*}
+
+\paragraph{Approximate lattice problems.} For an approximation factor $\gamma \ge 1$:
+\begin{align*}
+  \pr{SVP}_\gamma &:\ \text{find } x \in L\setminus\{0\} \text{ with } \norm{x} \le \gamma\,\lambda_1(L),\\
+  \pr{GapSVP}_\gamma &:\ \text{given } d, \text{ decide whether } \lambda_1(L) \le d \text{ or } \lambda_1(L) > \gamma d .
+\end{align*}
+
+\paragraph{SIS and LWE.} For $A \in \Z_q^{n\times m}$ chosen uniformly at random:
+\begin{align*}
+  \pr{SIS}_{n,m,q,\beta} &:\ \text{find } x \in \Z^m\setminus\{0\} \text{ with } Ax \equiv 0 \pmod q \text{ and } \norm{x}\le \beta,\\
+  \pr{LWE}_{n,q,\alpha} &:\ \text{given samples } \bigl(a_i,\ b_i = \langle a_i, s\rangle + e_i \bmod q\bigr),\ e_i \text{ Gaussian of width } \alpha q, \text{ find } s
+\end{align*}
+(decision LWE: tell such samples from uniform ones). Module-LWE uses the ring $R_q = \Z_q[x]/(x^n+1)$, a matrix $A \in R_q^{k\times k}$, and $b = As + e$.
+
+\paragraph{Normalized determinant.} For a sublattice $U \neq 0$,
+\begin{equation*}
+  \nd(U) = \det(U)^{1/\rank U}, \qquad \ndmin(L) = \min_{0 \neq U \subseteq L} \nd(U).
+\end{equation*}
+A densest sublattice attains $\ndmin(L)$; the canonical (Stuhler--Grayson) filtration repeats this choice on successive quotients.
+
+%======================================================================
+\section*{References}
+\addcontentsline{toc}{section}{References}
+
+\paragraph{The four papers and their formalization} (all Anthropic, November 2026; PDFs and Lean code in the \href{https://github.com/anthropics/formal-math/tree/main/lattices}{\texttt{anthropics/formal-math} lattices folder}).
+\begin{enumerate}[label={[\arabic*]}]
+  \item Galactic quasi-polynomial quantum algorithms for integral and module lattices.
+  \item Approximate search SVP reduces to SIS and SIVP and, quantumly, to LWE and GapSVP.
+  \item A converse of the dual attack, and a quantum equivalence of SIVP and LWE at small noise rates.
+  \item Public-key encryption from GapSVP within $\Ot(n)$, classically: an adaptive reduction to decision LWE in dimension $kn$ with exponential modulus.
+\end{enumerate}
+
+\paragraph{Assessments and related preprints.}
+\begin{itemize}
+  \item Cryptography Incident Review Group, \href{https://cirg.org/statements/1/}{Initial Assessment of Anthropic's Findings on Lattice Cryptography}, 30 November 2026.
+  \item D.~R.~Simon, \href{https://eprint.iacr.org/2026/1591}{A Polynomial-Time Quantum Algorithm for the Dihedral Coset Problem}, ePrint 2026/1591.
+  \item A.~Gupte, S.~Ragavan, M.~Zhandry, \href{https://eprint.iacr.org/2026/1693}{The ePrint:2026/1591 Quantum Algorithm Does Not Solve DCP}, ePrint 2026/1693.
+  \item NIST, \href{https://csrc.nist.gov/pubs/fips/203/final}{FIPS 203 (ML-KEM)} and \href{https://csrc.nist.gov/pubs/fips/204/final}{FIPS 204 (ML-DSA)}.
+\end{itemize}
+
+\paragraph{Classic background} (cited in the papers).
+\begin{itemize}
+  \item D.~R.~Simon, On the power of quantum computation, FOCS 1994 (Simon's algorithm).
+  \item O.~Regev, Quantum computation and lattice problems, \emph{SIAM J. Comput.}, 2004.
+  \item O.~Regev, On lattices, learning with errors, random linear codes, and cryptography, \emph{J. ACM}, 2009.
+  \item C.~Peikert, Public-key cryptosystems from the worst-case shortest vector problem, STOC 2009.
+  \item G.~Kuperberg, A subexponential-time quantum algorithm for the dihedral hidden subgroup problem, \emph{SIAM J. Comput.}, 2005.
+  \item V.~Lyubashevsky, D.~Micciancio, On bounded distance decoding, unique shortest vectors, and the minimum distance problem, CRYPTO 2009.
+\end{itemize}
+
+\paragraph{A related lens on recursion cost.}
+\begin{itemize}
+  \item A.~Daskin, Recursive Shortcut Amplitude Amplification: Exact Dynamics, Depth Efficiency, and Conditional Speedups, \href{https://doi.org/10.5281/zenodo.22110867}{doi:10.5281/zenodo.22110867}.
+\end{itemize}
+
+\end{document}

@@ -67,12 +67,12 @@ In November 2026 Anthropic released four research papers about lattices, the mat
 
 \subsection{Lattices in one minute}
 
-A \emph{lattice} is a regular grid of points: all integer combinations of a few basis vectors. The same lattice has many bases (Figure~\ref{fig:basics}a). With a good basis, short and nearly orthogonal, many questions are easy. With a bad basis, long and skewed, they become very hard once the dimension is in the hundreds. Two questions matter most:
+A \emph{lattice} is a regular grid of points: all integer combinations of a few basis vectors. The same lattice has many bases (Figure~\ref{fig:basics}a). With a good basis, short and nearly orthogonal, many questions are easy. With a bad basis, long and skewed, they become very hard once the rank (defined below) is in the hundreds. Two questions matter most:
 \begin{itemize}
   \item \textbf{Shortest vector (SVP):} find a short nonzero lattice point.
   \item \textbf{Decoding:} given a point $t$ close to the lattice, find the nearest lattice point (Figure~\ref{fig:basics}b).
 \end{itemize}
-Nobody knows a fast algorithm for these problems, classical or quantum, in high dimension. That is why they are used for encryption that should survive quantum computers.
+Nobody knows a fast algorithm for these problems, classical or quantum, when the rank is large. That is why they are used for encryption that should survive quantum computers.
 
 \begin{figure}[ht]
   \centering
@@ -80,6 +80,8 @@ Nobody knows a fast algorithm for these problems, classical or quantum, in high 
   \caption{Two pictures to keep in mind. (a) A lattice and two of its bases. (b) A lattice point plus small noise; recovering the lattice point is the decoding problem behind LWE.}
   \label{fig:basics}
 \end{figure}
+
+\paragraph{Rank.} The number of vectors in a basis is the lattice's \emph{rank}. Every basis of a lattice has the same number of vectors, so the rank belongs to the lattice, not to the basis: the good and the bad basis in Figure~\ref{fig:basics}a both have two vectors, so that lattice has rank~2. The rank counts independent directions, and it can be smaller than the dimension of the space the vectors live in: the points $\dots, -2w, -w, 0, w, 2w, \dots$ along one vector $w$ in the plane form a lattice of rank~1 in dimension~2. A \emph{sublattice}, a lattice inside a lattice, has its own rank in the same way. Paper~1's steps use the letters $m$ and $r$ for ranks (Section~ef{sec:notation}); in cryptography, ranks are in the hundreds or thousands.
 
 \paragraph{Gram matrices.} Put the basis vectors $b_1,\dots,b_r$ as the columns of a matrix $B$. The \emph{Gram matrix} collects all their inner products:
 \begin{equation*}
@@ -109,6 +111,8 @@ The NIST post-quantum standards ML-KEM and ML-DSA use structured versions, Modul
 \begin{equation*}
   R = \Z[x]/(x^{256}+1), \qquad k \in \{2,\,3,\,4\}.
 \end{equation*}
+\paragraph{Module rank.} In Module-LWE the vectors have entries in the ring $R$ instead of in the integers, and each ring element is a polynomial with $n = 256$ integer coefficients. The \emph{module rank} $k$ counts ring entries: a secret is $k$ ring elements, that is $kn$ integers. Seen over the integers, a module of rank $k$ over $R$ is an ordinary lattice of rank $kn$ whose basis comes in blocks of $n$ vectors. For example, ML-KEM-512 has $k = 2$, so its secret has $2 \times 256 = 512$ integer coefficients, which is where the name comes from (ML-KEM-768 and ML-KEM-1024 have $k = 3$ and $k = 4$).
+
 Structure makes keys smaller and arithmetic faster, but it might also give an attacker something to exploit.
 
 \subsection{Reductions: how hardness is transferred}
